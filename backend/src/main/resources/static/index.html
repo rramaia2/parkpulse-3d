@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parking Spot Finder</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app-shell">
+    <header class="hero">
+        <div>
+            <p class="eyebrow">Real-time lot visibility</p>
+            <h1>Parking Spot Finder</h1>
+            <p class="hero-copy">
+                Find the next open spot faster, monitor occupancy live, and manage lot status updates from a phone-friendly dashboard.
+            </p>
+        </div>
+        <div class="hero-panel">
+            <div class="hero-panel-label">Best next action</div>
+            <div class="hero-panel-value" id="recommendedSpot">Loading...</div>
+            <div class="hero-panel-subtitle" id="selectedLotName">Syncing active lot</div>
+        </div>
+    </header>
+
+    <main class="layout">
+        <section class="overview">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Overview</p>
+                    <h2>Live utilization</h2>
+                </div>
+                <button class="ghost-button" id="refreshButton" type="button">Refresh</button>
+            </div>
+            <div class="stat-grid" id="overallStats"></div>
+            <div class="lot-list" id="lotCards"></div>
+        </section>
+
+        <section class="map-panel">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Driver View</p>
+                    <h2>Parking map</h2>
+                </div>
+                <div class="map-toolbar">
+                    <div class="toggle-group">
+                        <button class="ghost-button view-toggle active" id="mapViewButton" type="button">Map</button>
+                        <button class="ghost-button view-toggle" id="lot2dButton" type="button">2D Lot</button>
+                        <button class="ghost-button view-toggle" id="lot3dButton" type="button">3D Lot</button>
+                    </div>
+                    <label class="lot-picker">
+                        <span>Lot</span>
+                        <select id="lotSelect"></select>
+                    </label>
+                    <div class="toggle-group">
+                        <button class="ghost-button map-toggle active" id="satelliteButton" type="button">Satellite</button>
+                        <button class="ghost-button map-toggle" id="streetButton" type="button">Street</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="map-frame" id="map"></div>
+            <div class="lot-visualization" id="lotVisualization">
+                <div class="lot-scene" id="lotScene"></div>
+            </div>
+            <div class="map-stats" id="lotStats"></div>
+            <div class="legend">
+                <span><i class="legend-dot available"></i>Available</span>
+                <span><i class="legend-dot occupied"></i>Occupied</span>
+                <span><i class="legend-dot blocked"></i>Blocked</span>
+                <span><i class="legend-dot reserved"></i>Reserved</span>
+            </div>
+            <div class="map-note" id="mapNote"></div>
+            <div class="scene-note" id="sceneNote"></div>
+        </section>
+
+        <section class="admin-panel">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Admin</p>
+                    <h2>Manage lots and spots</h2>
+                </div>
+            </div>
+
+            <form class="panel-card" id="createLotForm">
+                <h3>Create a new lot</h3>
+                <div class="form-grid">
+                    <label>
+                        <span>Lot name</span>
+                        <input name="name" placeholder="Target - North Plaza" required>
+                    </label>
+                    <label>
+                        <span>Lot code</span>
+                        <input name="code" placeholder="TG-NP" required>
+                    </label>
+                    <label>
+                        <span>Store type</span>
+                        <input name="storeType" placeholder="Target">
+                    </label>
+                    <label>
+                        <span>Address</span>
+                        <input name="address" placeholder="123 Main St">
+                    </label>
+                    <label>
+                        <span>Rows</span>
+                        <input name="rows" type="number" min="1" max="26" value="4" required>
+                    </label>
+                    <label>
+                        <span>Columns</span>
+                        <input name="columns" type="number" min="1" max="50" value="8" required>
+                    </label>
+                    <label>
+                        <span>Latitude</span>
+                        <input name="latitude" type="number" step="0.000001" placeholder="35.2271" required>
+                    </label>
+                    <label>
+                        <span>Longitude</span>
+                        <input name="longitude" type="number" step="0.000001" placeholder="-80.8431" required>
+                    </label>
+                </div>
+                <button class="primary-button" type="submit">Create lot</button>
+            </form>
+
+            <div class="panel-card">
+                <div class="card-heading">
+                    <h3>Update spot status</h3>
+                    <p>Select a spot from the live map, then change its status here.</p>
+                </div>
+                <div class="selection-chip" id="selectedSpotChip">No spot selected</div>
+                <form id="statusForm">
+                    <label>
+                        <span>New status</span>
+                        <select id="statusSelect"></select>
+                    </label>
+                    <button class="primary-button" type="submit">Apply status</button>
+                </form>
+            </div>
+
+            <div class="panel-card">
+                <div class="card-heading">
+                    <h3>Operational notes</h3>
+                    <p>The dashboard auto-refreshes every 15 seconds. Use the same app URL on a phone connected to your Wi‑Fi.</p>
+                </div>
+                <div class="note-list">
+                    <span>Recommended spot highlights the first available space in display order.</span>
+                    <span>Blocked and reserved spaces stay visible to prevent routing mistakes.</span>
+                    <span>The REST API remains available under <code>/api/*</code> for mobile or signage integrations.</span>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/three@0.166.1/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.166.1/examples/js/controls/OrbitControls.js"></script>
+<script src="/app.js" defer></script>
+</body>
+</html>

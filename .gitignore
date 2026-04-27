@@ -1,0 +1,7 @@
+.DS_Store
+
+.m2/
+backend/target/
+infra/.env
+
+backend/data/
